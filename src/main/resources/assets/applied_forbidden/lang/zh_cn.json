@@ -1,0 +1,15 @@
+{
+  "block.applied_forbidden.automated_pedestal": "自动化基座",
+  "item.applied_forbidden.automated_pedestal": "自动化基座",
+  "block.applied_forbidden.automated_forge": "自动化锻炉",
+  "item.applied_forbidden.automated_forge": "自动化锻炉",
+  "block.applied_forbidden.forge_controller": "锻炉控制器",
+  "item.applied_forbidden.forge_controller": "锻炉控制器",
+  "block.applied_forbidden.debug_fill": "开发填充方块",
+  "item.applied_forbidden.debug_fill": "开发填充方块",
+  "applied_forbidden.jade.power": "AE 能量: %s / %s AE",
+  "applied_forbidden.jade.connected": "网络连接: %s",
+  "applied_forbidden.jade.item": "物品: %s",
+  "config.jade.plugin_applied_forbidden.automated_pedestal_info": "自动化基座信息",
+  "itemGroup.applied_forbidden": "应用禁忌"
+}

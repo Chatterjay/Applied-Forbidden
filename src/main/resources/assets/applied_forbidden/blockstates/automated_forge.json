@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "applied_forbidden:block/automated_forge"
+    },
+    "powered=true": {
+      "model": "applied_forbidden:block/automated_forge"
+    }
+  }
+}

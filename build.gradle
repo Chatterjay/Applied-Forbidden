@@ -1,0 +1,149 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    mavenLocal()
+    maven {
+        name = "ModMaven"
+        url = "https://modmaven.dev"
+    }
+    maven {
+        name = "CurseMaven"
+        url = "https://cursemaven.com"
+    }
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        data {
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+
+    // If this mod is not in a multi-project build, ensure Forbidden Arcanus is
+    // added to the mod folder at runtime.  The CurseMaven declaration below
+    // pulls it automatically.
+    runs.configureEach {
+        // Uncomment to add a local Forbidden Arcanus build from your project:
+        // dependency project(":ForbiddenArcanus")
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// Add Jade to compile classpath if available (avoids NeoGradle mod scanning)
+def jadeJar = file("test/jade-1.21.1.jar")
+if (jadeJar.exists()) {
+    sourceSets.main.compileClasspath += files(jadeJar)
+}
+
+dependencies {
+    // Applied Energistics 2
+    implementation files("test/appliedenergistics2-19.0.24.jar")
+
+    // Forbidden Arcanus
+    implementation files("run/mods/[禁忌与奥秘] forbidden_arcanus-2.6.1.jar")
+
+    // JEI (Just Enough Items) — for catalyst registration
+    def jeiJars = fileTree(dir: "run/mods", include: ["*jei-*-neoforge-*.jar", "jei-*-neoforge-*.jar"]).files
+    if (!jeiJars.isEmpty()) {
+        def jeiJar = jeiJars.sort().last() // prefer the newest/main JEI
+        implementation files(jeiJar)
+    }
+
+    // Valhelsia Core (must use compileClasspath += to avoid NeoGradle mod jar scanning crash)
+    def valhelsiaJar = file("run/mods/valhelsia_core-neoforge-1.21.1-1.1.5.jar")
+    if (valhelsiaJar.exists()) {
+        sourceSets.main.compileClasspath += files(valhelsiaJar)
+    }
+
+}
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [minecraft_version      : minecraft_version,
+                             minecraft_version_range: minecraft_version_range,
+                             neo_version            : neo_version,
+                             neo_version_range      : neo_version_range,
+                             loader_version_range   : loader_version_range,
+                             mod_id                 : mod_id,
+                             mod_name               : mod_name,
+                             mod_license            : mod_license,
+                             mod_version            : mod_version,
+                             mod_authors            : mod_authors,
+                             mod_description        : mod_description]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}

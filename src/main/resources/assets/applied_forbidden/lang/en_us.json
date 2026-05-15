@@ -1,0 +1,15 @@
+{
+  "block.applied_forbidden.automated_pedestal": "Automated Pedestal",
+  "item.applied_forbidden.automated_pedestal": "Automated Pedestal",
+  "block.applied_forbidden.automated_forge": "Automated Forge",
+  "item.applied_forbidden.automated_forge": "Automated Forge",
+  "block.applied_forbidden.forge_controller": "Forge Controller",
+  "item.applied_forbidden.forge_controller": "Forge Controller",
+  "block.applied_forbidden.debug_fill": "Debug Fill Block",
+  "item.applied_forbidden.debug_fill": "Debug Fill Block",
+  "applied_forbidden.jade.power": "AE Power: %s / %s AE",
+  "applied_forbidden.jade.connected": "Grid Connected: %s",
+  "applied_forbidden.jade.item": "Item: %s",
+  "config.jade.plugin_applied_forbidden.automated_pedestal_info": "Automated Pedestal Info",
+  "itemGroup.applied_forbidden": "Applied Forbidden"
+}
