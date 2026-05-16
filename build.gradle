@@ -111,12 +111,6 @@ dependencies {
         sourceSets.main.compileClasspath += files(curiosJar)
     }
 
-    // EMI (recipe viewer compatibility)
-    def emiJar = file("run/mods/emi-1.1.23+1.21.1+neoforge.jar.123")
-    if (emiJar.exists()) {
-        implementation files(emiJar)
-    }
-
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

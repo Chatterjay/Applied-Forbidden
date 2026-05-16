@@ -35,8 +35,6 @@
   "gui.applied_forbidden.regen.title": "§6Resource Cache",
   "gui.applied_forbidden.regen.return_total": "§eRitual Return: %d",
   "config.jade.plugin_applied_forbidden.automated_pedestal_info": "Automated Pedestal Info",
-  "emi.category.forbidden_arcanus.hephaestus_smithing": "Hephaestus Smithing",
-  "emi.category.forbidden_arcanus.hephaestus_forge_upgrading": "Hephaestus Forge Upgrading",
   "itemGroup.applied_forbidden": "Applied Forbidden",
   "item.applied_forbidden.ritual_placer.no_terminal": "§cYou need a Wireless Terminal in your inventory!",
   "item.applied_forbidden.ritual_placer.no_grid": "§cWireless Terminal is out of range or not linked!",

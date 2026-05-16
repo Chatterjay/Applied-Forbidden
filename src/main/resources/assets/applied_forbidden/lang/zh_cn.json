@@ -35,8 +35,6 @@
   "gui.applied_forbidden.regen.title": "§6资源缓存",
   "gui.applied_forbidden.regen.return_total": "§e仪式返还: %d",
   "config.jade.plugin_applied_forbidden.automated_pedestal_info": "自动化基座信息",
-  "emi.category.forbidden_arcanus.hephaestus_smithing": "赫菲斯托斯锻造",
-  "emi.category.forbidden_arcanus.hephaestus_forge_upgrading": "锻炉升级",
   "itemGroup.applied_forbidden": "应用禁忌",
   "item.applied_forbidden.ritual_placer.no_terminal": "§c你的背包里需要有一个无线终端！",
   "item.applied_forbidden.ritual_placer.no_grid": "§c无线终端超出范围或未链接！",

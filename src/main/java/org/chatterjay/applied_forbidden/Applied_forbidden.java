@@ -8,6 +8,8 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import org.slf4j.Logger;
 
 @Mod(Applied_forbidden.MODID)
@@ -21,6 +23,18 @@ public class Applied_forbidden {
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::registerCapabilities);
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+
+        // Register the auto-builder event handlers
+        NeoForge.EVENT_BUS.addListener(RitualAutoPlacer::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(RitualAutoPlacer::onServerTick);
+
+        // Invalidate structure cache on /reload so changes to structures.json take effect
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
+                event.addListener((stage, resourceManager, preper, reloader, backgroundExecutor, gameExecutor) -> {
+                    StructureConfig.invalidateCache();
+                    return stage.wait(null);
+                })
+        );
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
