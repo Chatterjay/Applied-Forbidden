@@ -191,9 +191,12 @@ public class ModRegistry {
                         output.accept(AUTOMATED_FORGE_ITEM_TIER_4.get());
                         output.accept(AUTOMATED_FORGE_ITEM_TIER_5.get());
                         output.accept(FORGE_CONTROLLER_ITEM.get());
-                        output.accept(DEBUG_FILL_ITEM.get());
-                        output.accept(FORGE_CATALYST_PLACEHOLDER.get());
-                        output.accept(FORGE_INFO_ITEM.get());
+                        // Dev-only items (only visible in creative mode with cheats)
+                        if (params.hasPermissions()) {
+                            output.accept(DEBUG_FILL_ITEM.get());
+                            output.accept(FORGE_CATALYST_PLACEHOLDER.get());
+                            output.accept(FORGE_INFO_ITEM.get());
+                        }
                     })
                     .build()
     );
