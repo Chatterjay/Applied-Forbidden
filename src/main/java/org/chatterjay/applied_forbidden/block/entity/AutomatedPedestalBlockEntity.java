@@ -28,15 +28,18 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.NeoForge;
+import org.chatterjay.applied_forbidden.api.ForgeEvents;
+import org.chatterjay.applied_forbidden.api.IAppliedPedestal;
 import org.jetbrains.annotations.Nullable;
-
 import java.util.Set;
 
-public class AutomatedPedestalBlockEntity extends PedestalBlockEntity implements IInWorldGridNodeHost, IAEPowerStorage, IStorageProvider {
+public class AutomatedPedestalBlockEntity extends PedestalBlockEntity implements IInWorldGridNodeHost, IAEPowerStorage, IStorageProvider, IAppliedPedestal {
 
     private static final double MAX_POWER = 10000.0;
     private static final Set<Direction> EXPOSED_SIDES = Set.of(
@@ -57,6 +60,55 @@ public class AutomatedPedestalBlockEntity extends PedestalBlockEntity implements
     @Override
     public BlockEntityType<?> getType() {
         return ModRegistry.AUTOMATED_PEDESTAL_BE.get();
+    }
+
+    // ------------------------------------------------------------------------
+    // IAppliedPedestal
+    // ------------------------------------------------------------------------
+
+    @Override
+    public ItemStack getStoredItem() {
+        return getStack();
+    }
+
+    @Override
+    public boolean hasItem() {
+        return hasStack();
+    }
+
+    @Override
+    public double getAEPower() {
+        return this.currentPower;
+    }
+
+    // ------------------------------------------------------------------------
+    // Pedestal item change detection
+    // ------------------------------------------------------------------------
+
+    @Override
+    public void setStack(ItemStack stack, @Nullable Player player, PedestalEffectTrigger trigger) {
+        ItemStack oldStack = getStack().copy();
+        super.setStack(stack, player, trigger);
+        if (!ItemStack.matches(oldStack, getStack())) {
+            var source = player != null
+                    ? ForgeEvents.PedestalItemChangedEvent.ChangeSource.PLAYER
+                    : ForgeEvents.PedestalItemChangedEvent.ChangeSource.AE2;
+            NeoForge.EVENT_BUS.post(new ForgeEvents.PedestalItemChangedEvent(
+                    worldPosition, oldStack, getStack().copy(), source));
+        }
+    }
+
+    @Override
+    public void clearStack(@Nullable Player player, PedestalEffectTrigger trigger) {
+        ItemStack oldStack = getStack().copy();
+        super.clearStack(player, trigger);
+        if (!oldStack.isEmpty() && getStack().isEmpty()) {
+            var source = player != null
+                    ? ForgeEvents.PedestalItemChangedEvent.ChangeSource.PLAYER
+                    : ForgeEvents.PedestalItemChangedEvent.ChangeSource.AE2;
+            NeoForge.EVENT_BUS.post(new ForgeEvents.PedestalItemChangedEvent(
+                    worldPosition, oldStack, ItemStack.EMPTY, source));
+        }
     }
 
     // ------------------------------------------------------------------------

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "forbidden_arcanus:hephaestus_forge_tier_1" },
+    { "item": "applied_forbidden:automated_pedestal" },
+    { "item": "ae2:controller" }
+  ],
+  "result": {
+    "count": 1,
+    "id": "applied_forbidden:automated_forge"
+  }
+}

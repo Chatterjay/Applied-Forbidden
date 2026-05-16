@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "I",
+    "G",
+    "E"
+  ],
+  "key": {
+    "I": { "item": "ae2:interface" },
+    "G": { "item": "ae2:fluix_glass_cable" },
+    "E": { "item": "minecraft:ender_pearl" }
+  },
+  "result": {
+    "count": 1,
+    "id": "applied_forbidden:forge_controller"
+  }
+}

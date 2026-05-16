@@ -5,12 +5,13 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import org.chatterjay.applied_forbidden.Config;
+import org.chatterjay.applied_forbidden.api.IResourceCache;
 
 /**
  * Stores returned essences from rituals. Used by Tier 5 forges for ritual return.
  * Serializable to NBT for persistence.
  */
-public class ResourceCache {
+public class ResourceCache implements IResourceCache {
 
     private static final String TAG_AUREAL = "cache_aureal";
     private static final String TAG_SOULS = "cache_souls";

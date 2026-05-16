@@ -1,0 +1,23 @@
+[time_reduction]
+    # Whether ritual time reduction is enabled
+    enabled = true
+    # Whether to use progressive scaling (true=use multipliers below, false=only apply to tiers 4/5)
+    progressive = true
+    # Time multipliers per forge tier (1-5). Lower = faster rituals.
+    multipliers = [1.00, 0.95, 0.85, 0.70, 0.50]
+
+[consumption_reduction]
+    # Whether essence consumption reduction is enabled
+    enabled = true
+    # Reduction rate (0.25 = 25% fewer essences consumed)
+    rate = 0.25
+    # Minimum forge tier for consumption reduction to apply
+    apply_from_level = 4
+
+[gui]
+    # Whether to show the tier info page in the forge screen
+    show_tier_info = true
+    # Whether to show the resource regeneration page (tier 5 only)
+    show_regeneration_page = true
+    # Whether progress bars show speed boost indicators
+    show_speed_indicator = true

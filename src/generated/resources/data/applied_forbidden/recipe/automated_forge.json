@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C",
+    "P",
+    "F"
+  ],
+  "key": {
+    "C": { "item": "ae2:controller" },
+    "P": { "item": "applied_forbidden:automated_pedestal" },
+    "F": { "item": "forbidden_arcanus:hephaestus_forge_tier_1" }
+  },
+  "result": {
+    "count": 1,
+    "id": "applied_forbidden:automated_forge"
+  }
+}

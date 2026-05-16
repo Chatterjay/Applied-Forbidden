@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "forbidden_arcanus:darkstone_pedestal" },
+    { "item": "ae2:interface" },
+    { "item": "minecraft:quartz" }
+  ],
+  "result": {
+    "count": 1,
+    "id": "applied_forbidden:automated_pedestal"
+  }
+}

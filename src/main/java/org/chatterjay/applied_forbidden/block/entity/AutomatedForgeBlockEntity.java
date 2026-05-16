@@ -28,6 +28,7 @@ import com.stal111.forbidden_arcanus.common.block.entity.PedestalBlockEntity;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeBlockEntity;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeLevel;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.ritual.ActiveRitualData;
+import com.stal111.forbidden_arcanus.common.block.entity.forge.ritual.Ritual;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.ritual.RitualManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -44,8 +45,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.valhelsia.valhelsia_core.api.common.block.entity.MenuCreationContext;
+import org.chatterjay.applied_forbidden.api.ForgeEvents;
+import org.chatterjay.applied_forbidden.api.IAppliedForge;
+import org.chatterjay.applied_forbidden.api.IResourceCache;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -64,7 +69,7 @@ import java.util.Set;
 import static com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeBlockEntity.MAIN_SLOT;
 
 public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
-        implements IInWorldGridNodeHost, IActionHost, ICraftingProvider, IStorageProvider {
+        implements IInWorldGridNodeHost, IActionHost, ICraftingProvider, IStorageProvider, IAppliedForge {
 
     private static final org.slf4j.Logger LOGGER = LogUtils.getLogger();
     private static final int PEDESTAL_SCAN_RADIUS = 4;
@@ -139,6 +144,41 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
 
     public ResourceCache getResourceCache() {
         return resourceCache;
+    }
+
+    // ------------------------------------------------------------------------
+    // IAppliedForge
+    // ------------------------------------------------------------------------
+
+    @Override
+    public int getForgeTier() {
+        var level = getForgeLevel();
+        return level != null ? level.ordinal() + 1 : 1;
+    }
+
+    @Override
+    public int getEssence(EssenceType type) {
+        return getEssenceManager().getStorage().getOrDefault(type, 0);
+    }
+
+    @Override
+    public void setEssence(EssenceType type, int amount) {
+        getEssenceManager().getStorage().put(type, Math.max(0, amount));
+    }
+
+    @Override
+    public int getRitualProgress() {
+        return getRitualProgressTicks();
+    }
+
+    @Override
+    public boolean isRitualActive() {
+        return getRitualManager().isRitualActive();
+    }
+
+    @Override
+    public BlockPos getBlockPos() {
+        return worldPosition;
     }
 
     // ------------------------------------------------------------------------
@@ -440,6 +480,13 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
         if (!hasAutoOutputCapability()) return;
         boolean isActive = getRitualManager().isRitualActive();
         if (wasRitualActive && !isActive) {
+            // Fire RitualCompletedEvent
+            ItemStack result = getStack(HephaestusForgeBlockEntity.MAIN_SLOT);
+            NeoForge.EVENT_BUS.post(new ForgeEvents.RitualCompletedEvent(
+                    worldPosition, getForgeTier(),
+                    result.isEmpty() ? ItemStack.EMPTY : result.copy(),
+                    lastConsumedEssences.clone()));
+
             pushResultToAE();
             handleRitualReturn();
         }
@@ -502,16 +549,23 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
         if (!Config.autoTriggerEnabled) return;
         if (getRitualManager().isRitualActive()) return;
 
-        var validRitual = getRitualManager().getValidRitual();
-        if (validRitual.isEmpty()) return;
+        var optionalRitual = getRitualManager().getValidRitual();
+        if (optionalRitual.isEmpty()) return;
 
         if (!(this.level instanceof ServerLevel serverLevel)) return;
         ServerPlayer player = getNearestPlayer(serverLevel);
         if (player == null) return;
 
+        Ritual ritual = optionalRitual.get().value();
+
         // Snapshot essences before for consumption reduction
         var storage = getEssenceManager().getStorage();
         EssencesDefinition before = snapshotEssences(storage);
+
+        // Fire RitualStartingEvent — allow cancellation
+        var startingEvent = new ForgeEvents.RitualStartingEvent(
+                worldPosition, getForgeTier(), ritual, before);
+        if (NeoForge.EVENT_BUS.post(startingEvent).isCanceled()) return;
 
         boolean started = getRitualManager().startRitual(player, storage);
         if (started) {
@@ -639,6 +693,11 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
         int exp = storage.getOrDefault(EssenceType.EXPERIENCE, 0);
         EssencesDefinition currentEssences = new EssencesDefinition(aureal, souls, blood, exp);
         if (!currentEssences.hasMoreThan(upgrade.essenceCost())) return false;
+
+        // Fire ForgeUpgradeEvent — allow cancellation
+        var upgradeEvent = new ForgeEvents.ForgeUpgradeEvent(
+                worldPosition, currentLevel, upgrade.essenceCost(), mainSlot);
+        if (NeoForge.EVENT_BUS.post(upgradeEvent).isCanceled()) return false;
 
         getItemStackHandler().extractItem(HephaestusForgeBlockEntity.MAIN_SLOT, 1, false);
         storage.reduce(upgrade.essenceCost());

@@ -191,8 +191,8 @@ public class RitualAutoPlacer {
                 return index < entries.size();
             }
 
-            // Try to extract from AE
-            ItemStack extracted = tryExtractBlock(entry.block());
+            // Try to extract from AE first, then player inventory
+            ItemStack extracted = tryExtractBlock(entry.block(), player);
             if (extracted.isEmpty()) {
                 missing++;
                 player.displayClientMessage(
@@ -238,17 +238,34 @@ public class RitualAutoPlacer {
             }
         }
 
-        private ItemStack tryExtractBlock(Block block) {
+        private ItemStack tryExtractBlock(Block block, ServerPlayer player) {
+            // Creative mode: no consumption
+            if (player.getAbilities().instabuild) {
+                return new ItemStack(block.asItem(), 1);
+            }
+
             var item = block.asItem();
             if (item == null || item == net.minecraft.world.item.Items.AIR) return ItemStack.EMPTY;
 
             AEItemKey key = AEItemKey.of(item);
             if (key == null) return ItemStack.EMPTY;
 
+            // 1. Try AE2 network
             long extracted = storage.extract(key, 1, Actionable.MODULATE, actionSource);
             if (extracted > 0) {
                 return key.toStack((int) extracted);
             }
+
+            // 2. Fallback: try player inventory
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                ItemStack slot = player.getInventory().getItem(i);
+                if (slot.is(item)) {
+                    ItemStack taken = slot.split(1);
+                    player.getInventory().setChanged();
+                    return taken;
+                }
+            }
+
             return ItemStack.EMPTY;
         }
     }

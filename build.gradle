@@ -18,6 +18,14 @@ repositories {
         name = "CurseMaven"
         url = "https://cursemaven.com"
     }
+    maven {
+        name = "LatvianDev"
+        url = "https://maven.latvian.dev/releases"
+        content {
+            includeGroup "dev.latvian.mods"
+            includeGroup "dev.latvian.apps"
+        }
+    }
 }
 
 base {
@@ -111,6 +119,14 @@ dependencies {
         sourceSets.main.compileClasspath += files(curiosJar)
     }
 
+    // EMI (recipe viewer compatibility)
+    def emiJar = file("run/mods/emi-1.1.23+1.21.1+neoforge.jar.123")
+    if (emiJar.exists()) {
+        implementation files(emiJar)
+    }
+
+    // KubeJS (compile-only — optional at runtime)
+    compileOnly("dev.latvian.mods:kubejs-neoforge:2101.7.2-build.321")
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

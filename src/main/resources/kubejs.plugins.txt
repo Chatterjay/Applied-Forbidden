@@ -1,0 +1,2 @@
+# Applied Forbidden KubeJS integration
+org.chatterjay.applied_forbidden.integration.kubejs.AppliedForbiddenKubeJSPlugin
