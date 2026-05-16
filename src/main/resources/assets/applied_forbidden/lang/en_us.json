@@ -35,5 +35,15 @@
   "gui.applied_forbidden.regen.title": "§6Resource Cache",
   "gui.applied_forbidden.regen.return_total": "§eRitual Return: %d",
   "config.jade.plugin_applied_forbidden.automated_pedestal_info": "Automated Pedestal Info",
-  "itemGroup.applied_forbidden": "Applied Forbidden"
+  "emi.category.forbidden_arcanus.hephaestus_smithing": "Hephaestus Smithing",
+  "emi.category.forbidden_arcanus.hephaestus_forge_upgrading": "Hephaestus Forge Upgrading",
+  "itemGroup.applied_forbidden": "Applied Forbidden",
+  "item.applied_forbidden.ritual_placer.no_terminal": "§cYou need a Wireless Terminal in your inventory!",
+  "item.applied_forbidden.ritual_placer.no_grid": "§cWireless Terminal is out of range or not linked!",
+  "item.applied_forbidden.ritual_placer.no_forge": "§cNo Automated Forge found nearby!",
+  "item.applied_forbidden.ritual_placer.no_rituals": "§cNo structure blueprints found!",
+  "item.applied_forbidden.ritual_placer.structure_start": "§6Building %d blocks...",
+  "item.applied_forbidden.ritual_placer.progress": "§7Placed: %d  §7(%d/%d)",
+  "item.applied_forbidden.ritual_placer.missing_block": "§cMissing block: §7%s",
+  "item.applied_forbidden.ritual_placer.summary": "§6Build complete: §a%d placed§6, §e%d missing"
 }

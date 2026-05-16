@@ -61,7 +61,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import net.minecraft.world.inventory.SimpleContainerData;
+import static com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeBlockEntity.MAIN_SLOT;
 
 public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
         implements IInWorldGridNodeHost, IActionHost, ICraftingProvider, IStorageProvider {
@@ -89,9 +89,6 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     /** Cache of returned essences from rituals. */
     private final ResourceCache resourceCache = new ResourceCache();
 
-    /** Cache data synced to client for GUI display (4 cache values + max + return total). */
-    private final SimpleContainerData cacheData = new SimpleContainerData(6);
-
     /** Essences actually consumed by the last ritual (after reduction). Used for ritual return. */
     private final int[] lastConsumedEssences = new int[4];
 
@@ -100,22 +97,28 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     private static final Field ACTIVE_RITUAL_DATA_FIELD;
     @Nullable
     private static final Field COUNTER_FIELD;
+    @Nullable
+    private static final Field DATA_CACHE_FIELD;
     private static boolean reflectionFailed = false;
 
     static {
         Field activeField = null;
         Field counterField = null;
+        Field dataCacheField = null;
         try {
             activeField = RitualManager.class.getDeclaredField("activeRitualData");
             activeField.setAccessible(true);
             counterField = ActiveRitualData.class.getDeclaredField("counter");
             counterField.setAccessible(true);
+            dataCacheField = HephaestusForgeBlockEntity.class.getDeclaredField("dataCache");
+            dataCacheField.setAccessible(true);
         } catch (Exception e) {
-            LOGGER.error("Failed to initialize ritual acceleration reflection", e);
+            LOGGER.error("Failed to initialize reflection fields", e);
             reflectionFailed = true;
         }
         ACTIVE_RITUAL_DATA_FIELD = activeField;
         COUNTER_FIELD = counterField;
+        DATA_CACHE_FIELD = dataCacheField;
     }
 
     public AutomatedForgeBlockEntity(BlockPos pos, BlockState state) {
@@ -131,9 +134,7 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     @Override
     protected AbstractContainerMenu createMenu(int id, MenuCreationContext<HephaestusForgeBlockEntity, IItemHandler> context) {
         LOGGER.debug("AutomatedForgeBlockEntity.createMenu called at {} with level={}", worldPosition, level);
-        HephaestusForgeLevel forgeLevel = getForgeLevel();
-        updateCacheData();
-        return new AutomatedForgeMenu(id, getItemStackHandler(), getHephaestusForgeData(), context, forgeLevel, cacheData);
+        return new AutomatedForgeMenu(id, getItemStackHandler(), getHephaestusForgeData(), context, getForgeLevel());
     }
 
     public ResourceCache getResourceCache() {
@@ -780,18 +781,6 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
         }
     }
 
-    /**
-     * Updates the SimpleContainerData sent to the client for the cache GUI panel.
-     */
-    private void updateCacheData() {
-        cacheData.set(0, resourceCache.get(EssenceType.AUREAL));
-        cacheData.set(1, resourceCache.get(EssenceType.SOULS));
-        cacheData.set(2, resourceCache.get(EssenceType.BLOOD));
-        cacheData.set(3, resourceCache.get(EssenceType.EXPERIENCE));
-        cacheData.set(4, resourceCache.getMaxPerResource());
-        cacheData.set(5, (int) Math.min(resourceCache.getRitualReturnTotal(), Integer.MAX_VALUE));
-    }
-
     // ------------------------------------------------------------------------
     // Serialization
     // ------------------------------------------------------------------------
@@ -799,6 +788,24 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.loadAdditional(tag, lookup);
+
+        // If data_cache was not saved (empty main slot at save time) but MAIN_SLOT
+        // now has an item, update dataCache so it doesn't have stale EMPTY mainIngredient.
+        ItemStack mainItem = getStack(MAIN_SLOT);
+        if (!mainItem.isEmpty() && !tag.contains("data_cache") && DATA_CACHE_FIELD != null) {
+            try {
+                Object cache = DATA_CACHE_FIELD.get(this);
+                if (cache != null) {
+                    var getMain = cache.getClass().getMethod("mainIngredient");
+                    if (getMain.invoke(cache) instanceof ItemStack mi && mi.isEmpty()) {
+                        var setMain = cache.getClass().getMethod("setMainIngredient", ItemStack.class);
+                        DATA_CACHE_FIELD.set(this, setMain.invoke(cache, mainItem));
+                    }
+                }
+            } catch (Exception e) {
+                LOGGER.error("Failed to fix dataCache after load", e);
+            }
+        }
 
         ensureGridNode();
         if (this.managedGridNode != null) {
@@ -813,7 +820,39 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
 
     @Override
     public void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
+        // Workaround: FA's ForgeDataCache CODEC uses ItemStack.CODEC which rejects
+        // empty stacks (throws "Item must not be minecraft:air"). When MAIN_SLOT is
+        // empty, onSlotChanged(4) set dataCache.mainIngredient to EMPTY, causing a
+        // crash on save. Temporarily patch it with a dummy item to allow serialization.
+        boolean needsFix = getStack(MAIN_SLOT).isEmpty()
+                && DATA_CACHE_FIELD != null;
+        Object originalCache = null;
+
+        if (needsFix) {
+            try {
+                originalCache = DATA_CACHE_FIELD.get(this);
+                if (originalCache != null) {
+                    var setMain = originalCache.getClass().getMethod("setMainIngredient", ItemStack.class);
+                    DATA_CACHE_FIELD.set(this, setMain.invoke(originalCache,
+                            new ItemStack(net.minecraft.world.item.Items.STONE)));
+                }
+            } catch (Exception e) {
+                needsFix = false;
+                LOGGER.error("Failed to patch dataCache for save", e);
+            }
+        }
+
         super.saveAdditional(tag, lookup);
+
+        if (needsFix) {
+            // Remove the stale data_cache entry (contains the dummy stone, not real data)
+            tag.remove("data_cache");
+            try {
+                DATA_CACHE_FIELD.set(this, originalCache);
+            } catch (Exception e) {
+                LOGGER.error("Failed to restore dataCache after save", e);
+            }
+        }
 
         if (this.managedGridNode != null) {
             this.managedGridNode.saveToNBT(tag);

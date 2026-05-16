@@ -3,10 +3,14 @@ package org.chatterjay.applied_forbidden.client.screen;
 import com.stal111.forbidden_arcanus.client.gui.screen.HephaestusForgeScreen;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.essence.EssenceType;
 import com.stal111.forbidden_arcanus.common.inventory.HephaestusForgeMenu;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+import org.chatterjay.applied_forbidden.block.entity.AutomatedForgeBlockEntity;
 import org.chatterjay.applied_forbidden.inventory.AutomatedForgeMenu;
 
 /**
@@ -62,14 +66,18 @@ public class AutomatedForgeScreen extends HephaestusForgeScreen {
                 Component.translatable("gui.applied_forbidden.regen.title"),
                 panelX + 4, panelY + 4, TITLE_COLOR, false);
 
-        AutomatedForgeMenu forgeMenu = getForgeMenu();
-        int maxCache = forgeMenu.getRegenMaxCache();
-        int returnTotal = forgeMenu.getRitualReturnTotal();
+        // Read cache data from the client-side block entity
+        AutomatedForgeBlockEntity forge = getBlockEntity();
+        if (forge == null) return;
+
+        var cache = forge.getResourceCache();
+        int maxCache = cache.getMaxPerResource();
+        int returnTotal = (int) Math.min(cache.getRitualReturnTotal(), Integer.MAX_VALUE);
 
         // Cache levels for each essence type
         int y = panelY + 16;
         for (EssenceType type : EssenceType.values()) {
-            int current = forgeMenu.getRegenCache(type);
+            int current = cache.get(type);
             String name = type.name().charAt(0) + type.name().substring(1).toLowerCase();
             String text = name + ": " + current + " / " + maxCache;
             guiGraphics.drawString(this.font, text, panelX + 4, y, TEXT_COLOR, false);
@@ -87,5 +95,16 @@ public class AutomatedForgeScreen extends HephaestusForgeScreen {
         guiGraphics.drawString(this.font,
                 Component.translatable("gui.applied_forbidden.regen.return_total", returnTotal),
                 panelX + 4, y + 2, VALUE_COLOR, false);
+    }
+
+    @Nullable
+    private AutomatedForgeBlockEntity getBlockEntity() {
+        Level level = Minecraft.getInstance().level;
+        if (level == null) return null;
+        var pos = getForgeMenu().getBlockPos();
+        if (level.getBlockEntity(pos) instanceof AutomatedForgeBlockEntity be) {
+            return be;
+        }
+        return null;
     }
 }

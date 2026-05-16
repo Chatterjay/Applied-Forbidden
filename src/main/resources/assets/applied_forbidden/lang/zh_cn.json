@@ -35,5 +35,15 @@
   "gui.applied_forbidden.regen.title": "§6资源缓存",
   "gui.applied_forbidden.regen.return_total": "§e仪式返还: %d",
   "config.jade.plugin_applied_forbidden.automated_pedestal_info": "自动化基座信息",
-  "itemGroup.applied_forbidden": "应用禁忌"
+  "emi.category.forbidden_arcanus.hephaestus_smithing": "赫菲斯托斯锻造",
+  "emi.category.forbidden_arcanus.hephaestus_forge_upgrading": "锻炉升级",
+  "itemGroup.applied_forbidden": "应用禁忌",
+  "item.applied_forbidden.ritual_placer.no_terminal": "§c你的背包里需要有一个无线终端！",
+  "item.applied_forbidden.ritual_placer.no_grid": "§c无线终端超出范围或未链接！",
+  "item.applied_forbidden.ritual_placer.no_forge": "§c附近没有找到自动化锻炉！",
+  "item.applied_forbidden.ritual_placer.no_rituals": "§c没有找到可用的建筑蓝图！",
+  "item.applied_forbidden.ritual_placer.structure_start": "§6开始建造 %d 个方块...",
+  "item.applied_forbidden.ritual_placer.progress": "§7已放置: %d  §7(%d/%d)",
+  "item.applied_forbidden.ritual_placer.missing_block": "§c缺少方块: §7%s",
+  "item.applied_forbidden.ritual_placer.summary": "§6建造完成: §a放置 %d§6, §e缺少 %d 个"
 }

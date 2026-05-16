@@ -105,6 +105,18 @@ dependencies {
         sourceSets.main.compileClasspath += files(valhelsiaJar)
     }
 
+    // Curios (optional, for accessory slot detection)
+    def curiosJar = file("run/mods/curios-neoforge-9.5.1+1.21.1.jar")
+    if (curiosJar.exists()) {
+        sourceSets.main.compileClasspath += files(curiosJar)
+    }
+
+    // EMI (recipe viewer compatibility)
+    def emiJar = file("run/mods/emi-1.1.23+1.21.1+neoforge.jar.123")
+    if (emiJar.exists()) {
+        implementation files(emiJar)
+    }
+
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
