@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SAS",
+    "EFE",
+    "SCS"
+  ],
+  "key": {
+    "S": { "item": "forbidden_arcanus:enchanted_soul" },
+    "A": { "item": "forbidden_arcanus:arcane_crystal" },
+    "E": { "item": "forbidden_arcanus:darkstone_pedestal" },
+    "F": { "item": "applied_forbidden:automated_forge_tier_4" },
+    "C": { "item": "ae2:controller" }
+  },
+  "result": {
+    "count": 1,
+    "id": "applied_forbidden:automated_forge_tier_5"
+  }
+}

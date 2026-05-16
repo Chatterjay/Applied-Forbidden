@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ESE",
+    "SFS",
+    "SMS"
+  ],
+  "key": {
+    "E": { "item": "forbidden_arcanus:enchanted_soul" },
+    "S": { "item": "forbidden_arcanus:darkstone_pedestal" },
+    "F": { "item": "applied_forbidden:automated_forge_tier_2" },
+    "M": { "item": "ae2:molecular_assembler" }
+  },
+  "result": {
+    "count": 1,
+    "id": "applied_forbidden:automated_forge_tier_3"
+  }
+}

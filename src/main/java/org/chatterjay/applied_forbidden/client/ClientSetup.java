@@ -5,6 +5,7 @@ import org.chatterjay.applied_forbidden.block.AutomatedForgeBlock;
 import org.chatterjay.applied_forbidden.block.AutomatedPedestalBlock;
 import org.chatterjay.applied_forbidden.block.entity.AutomatedForgeBlockEntity;
 import org.chatterjay.applied_forbidden.client.renderer.AutomatedPedestalRenderer;
+import org.chatterjay.applied_forbidden.client.screen.AutomatedForgeScreen;
 import com.stal111.forbidden_arcanus.client.renderer.block.HephaestusForgeRenderer;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeLevel;
 import net.neoforged.api.distmarker.Dist;
@@ -12,11 +13,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
 @EventBusSubscriber(modid = "applied_forbidden", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientSetup {
 
-    private static final int PEDESTAL_COLOR = 0x3a6ea5; // tech blue
+    private static final int PEDESTAL_COLOR_OFF = 0x8B5CF6; // vibrant purple (unpowered)
+    private static final int PEDESTAL_COLOR_ON = 0x3B82F6; // bright blue (powered/AE)
+
 
     private static int getForgeColor(HephaestusForgeLevel level) {
         return switch (level) {
@@ -30,13 +34,16 @@ public class ClientSetup {
 
     @SubscribeEvent
     public static void onBlockColors(RegisterColorHandlersEvent.Block event) {
-        // Pedestal — fixed tech blue
         event.register(
-                (state, level, pos, tintIndex) -> PEDESTAL_COLOR,
+                (state, level, pos, tintIndex) -> {
+                    if (state.getValue(AutomatedPedestalBlock.POWERED)) {
+                        return PEDESTAL_COLOR_ON;
+                    }
+                    return PEDESTAL_COLOR_OFF;
+                },
                 ModRegistry.AUTOMATED_PEDESTAL.get()
         );
 
-        // Forge — color varies by forge level
         event.register(
                 (state, level, pos, tintIndex) -> {
                     if (level != null && pos != null
@@ -45,20 +52,40 @@ public class ClientSetup {
                     }
                     return getForgeColor(HephaestusForgeLevel.ONE);
                 },
-                ModRegistry.AUTOMATED_FORGE.get()
+                ModRegistry.AUTOMATED_FORGE.get(),
+                ModRegistry.AUTOMATED_FORGE_TIER_2.get(),
+                ModRegistry.AUTOMATED_FORGE_TIER_3.get(),
+                ModRegistry.AUTOMATED_FORGE_TIER_4.get(),
+                ModRegistry.AUTOMATED_FORGE_TIER_5.get()
         );
     }
 
     @SubscribeEvent
     public static void onItemColors(RegisterColorHandlersEvent.Item event) {
         event.register(
-                (stack, tintIndex) -> PEDESTAL_COLOR,
+                (stack, tintIndex) -> PEDESTAL_COLOR_ON,
                 ModRegistry.AUTOMATED_PEDESTAL_ITEM.get()
         );
 
         event.register(
                 (stack, tintIndex) -> getForgeColor(HephaestusForgeLevel.ONE),
                 ModRegistry.AUTOMATED_FORGE_ITEM.get()
+        );
+        event.register(
+                (stack, tintIndex) -> getForgeColor(HephaestusForgeLevel.TWO),
+                ModRegistry.AUTOMATED_FORGE_ITEM_TIER_2.get()
+        );
+        event.register(
+                (stack, tintIndex) -> getForgeColor(HephaestusForgeLevel.THREE),
+                ModRegistry.AUTOMATED_FORGE_ITEM_TIER_3.get()
+        );
+        event.register(
+                (stack, tintIndex) -> getForgeColor(HephaestusForgeLevel.FOUR),
+                ModRegistry.AUTOMATED_FORGE_ITEM_TIER_4.get()
+        );
+        event.register(
+                (stack, tintIndex) -> getForgeColor(HephaestusForgeLevel.FIVE),
+                ModRegistry.AUTOMATED_FORGE_ITEM_TIER_5.get()
         );
     }
 
@@ -72,5 +99,10 @@ public class ClientSetup {
                 ModRegistry.AUTOMATED_FORGE_BE.get(),
                 HephaestusForgeRenderer::new
         );
+    }
+
+    @SubscribeEvent
+    public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(ModRegistry.AUTOMATED_FORGE_MENU.get(), AutomatedForgeScreen::new);
     }
 }

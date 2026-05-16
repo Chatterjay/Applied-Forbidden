@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DDD",
+    "DFD",
+    "DID"
+  ],
+  "key": {
+    "D": { "item": "forbidden_arcanus:dark_matter" },
+    "F": { "item": "applied_forbidden:automated_forge" },
+    "I": { "item": "ae2:import_bus" }
+  },
+  "result": {
+    "count": 1,
+    "id": "applied_forbidden:automated_forge_tier_2"
+  }
+}

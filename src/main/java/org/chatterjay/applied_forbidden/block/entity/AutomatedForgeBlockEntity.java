@@ -27,6 +27,8 @@ import com.stal111.forbidden_arcanus.common.block.HephaestusForgeBlock;
 import com.stal111.forbidden_arcanus.common.block.entity.PedestalBlockEntity;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeBlockEntity;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeLevel;
+import com.stal111.forbidden_arcanus.common.block.entity.forge.ritual.ActiveRitualData;
+import com.stal111.forbidden_arcanus.common.block.entity.forge.ritual.RitualManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -35,25 +37,31 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.valhelsia.valhelsia_core.api.common.block.entity.MenuCreationContext;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.jetbrains.annotations.Nullable;
 
+import com.stal111.forbidden_arcanus.common.block.entity.forge.essence.EssenceType;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.essence.EssencesDefinition;
+import com.stal111.forbidden_arcanus.common.block.entity.forge.essence.EssencesStorage;
 
-import java.util.ArrayDeque;
+import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Queue;
+import java.util.Map;
 import java.util.Set;
+
+import net.minecraft.world.inventory.SimpleContainerData;
 
 public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
         implements IInWorldGridNodeHost, IActionHost, ICraftingProvider, IStorageProvider {
@@ -70,11 +78,45 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     @Nullable
     private IManagedGridNode managedGridNode;
 
-    // Crafting queue
-    private final Queue<CraftingJob> craftingQueue = new ArrayDeque<>();
-
     // Ritual state tracking for auto-output and auto-trigger
     private boolean wasRitualActive = false;
+
+    // Time reduction accumulator (fractional extra ticks)
+    private double timeReductionAccumulator = 0.0;
+
+    // ---- Resource cache (Tier 5 ritual return) ----
+
+    /** Cache of returned essences from rituals. */
+    private final ResourceCache resourceCache = new ResourceCache();
+
+    /** Cache data synced to client for GUI display (4 cache values + max + return total). */
+    private final SimpleContainerData cacheData = new SimpleContainerData(6);
+
+    /** Essences actually consumed by the last ritual (after reduction). Used for ritual return. */
+    private final int[] lastConsumedEssences = new int[4];
+
+    // Reflection: accelerate ritual counter
+    @Nullable
+    private static final Field ACTIVE_RITUAL_DATA_FIELD;
+    @Nullable
+    private static final Field COUNTER_FIELD;
+    private static boolean reflectionFailed = false;
+
+    static {
+        Field activeField = null;
+        Field counterField = null;
+        try {
+            activeField = RitualManager.class.getDeclaredField("activeRitualData");
+            activeField.setAccessible(true);
+            counterField = ActiveRitualData.class.getDeclaredField("counter");
+            counterField.setAccessible(true);
+        } catch (Exception e) {
+            LOGGER.error("Failed to initialize ritual acceleration reflection", e);
+            reflectionFailed = true;
+        }
+        ACTIVE_RITUAL_DATA_FIELD = activeField;
+        COUNTER_FIELD = counterField;
+    }
 
     public AutomatedForgeBlockEntity(BlockPos pos, BlockState state) {
         super(pos, state);
@@ -90,7 +132,12 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     protected AbstractContainerMenu createMenu(int id, MenuCreationContext<HephaestusForgeBlockEntity, IItemHandler> context) {
         LOGGER.debug("AutomatedForgeBlockEntity.createMenu called at {} with level={}", worldPosition, level);
         HephaestusForgeLevel forgeLevel = getForgeLevel();
-        return new AutomatedForgeMenu(id, getItemStackHandler(), getHephaestusForgeData(), context, forgeLevel);
+        updateCacheData();
+        return new AutomatedForgeMenu(id, getItemStackHandler(), getHephaestusForgeData(), context, forgeLevel, cacheData);
+    }
+
+    public ResourceCache getResourceCache() {
+        return resourceCache;
     }
 
     // ------------------------------------------------------------------------
@@ -105,9 +152,10 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
         HephaestusForgeBlockEntity.serverTick(level, pos, state, be);
         if (Config.forgeEnabled) {
             be.tickGridNode();
-            be.tickCrafting();
+            be.accelerateRitual();
             be.handleRitualAutoOutput();
             be.handleAutoTrigger();
+            be.handleAutoExportCache();
         }
         be.scanPedestals();
     }
@@ -148,20 +196,6 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     }
 
     /**
-     * Whether this forge level exposes patterns to the AE2 network (level 4+).
-     */
-    public boolean hasPatternProviderCapability() {
-        return getForgeLevel().ordinal() >= HephaestusForgeLevel.FOUR.ordinal();
-    }
-
-    /**
-     * Whether this forge level can accept AE2 crafting patterns (level 5).
-     */
-    public boolean hasCraftingMachineCapability() {
-        return getForgeLevel().ordinal() >= HephaestusForgeLevel.FIVE.ordinal();
-    }
-
-    /**
      * Whether the forge has AE2 power/channel — used to determine ACTIVATED state.
      */
     public boolean hasAEPower() {
@@ -174,6 +208,65 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
      */
     public void resetEssences() {
         setEssences(new EssencesDefinition(0, 0, 0, 0));
+    }
+
+    // ------------------------------------------------------------------------
+    // Time Reduction
+    // ------------------------------------------------------------------------
+
+    /**
+     * Returns the ritual time multiplier for the current forge level.
+     * 1.0 = normal speed, 0.5 = twice as fast.
+     */
+    public double getTimeMultiplier() {
+        if (!Config.timeReductionEnabled) return 1.0;
+        List<Double> multipliers = Config.timeReductionMultipliers;
+        int level = getForgeLevel().ordinal(); // 0-based
+        if (level < 0 || level >= multipliers.size()) return 1.0;
+        return Math.max(0.01, multipliers.get(level)); // clamp to avoid division by zero
+    }
+
+    /**
+     * Returns the essence consumption multiplier for the current forge level.
+     * 1.0 = normal consumption, 0.75 = 25% reduction.
+     */
+    public double getConsumptionMultiplier() {
+        if (!Config.consumptionReductionEnabled) return 1.0;
+        if (getForgeLevel().ordinal() + 1 < Config.consumptionReductionApplyFromLevel) return 1.0;
+        return 1.0 - Config.consumptionReductionRate;
+    }
+
+    /**
+     * Accelerates the running ritual by advancing its internal counter.
+     * Called every server tick after the parent's tick.
+     */
+    private void accelerateRitual() {
+        if (!Config.timeReductionEnabled) return;
+        if (reflectionFailed) return;
+        if (!getRitualManager().isRitualActive()) {
+            timeReductionAccumulator = 0.0;
+            return;
+        }
+
+        double multiplier = getTimeMultiplier();
+        if (multiplier >= 1.0) return;
+
+        // How much extra to advance per tick vs FA's normal +1
+        double extraPerTick = (1.0 / multiplier) - 1.0;
+        timeReductionAccumulator += extraPerTick;
+        int extraTicks = (int) timeReductionAccumulator;
+        if (extraTicks <= 0) return;
+        timeReductionAccumulator -= extraTicks;
+
+        try {
+            Object activeData = ACTIVE_RITUAL_DATA_FIELD.get(getRitualManager());
+            if (activeData == null) return;
+            int current = COUNTER_FIELD.getInt(activeData);
+            COUNTER_FIELD.setInt(activeData, current + extraTicks);
+        } catch (Exception e) {
+            LOGGER.error("Failed to accelerate ritual at {}", worldPosition, e);
+            reflectionFailed = true;
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -200,7 +293,6 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
                 .setIdlePowerUsage(Config.forgeChannelUsage)
                 .setTagName("forge");
 
-        // Register services based on forge level
         registerLevelServices();
 
         this.managedGridNode.create(level, worldPosition);
@@ -208,13 +300,10 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
 
     /**
      * Registers AE2 services that depend on the forge level.
-     * Called when the node is created and re-checked on level changes.
      */
     private void registerLevelServices() {
         if (this.managedGridNode == null) return;
 
-        // ICraftingProvider is always added; getAvailablePatterns() returns
-        // empty unless hasPatternProviderCapability(), so it's a no-op at low levels.
         this.managedGridNode.addService(ICraftingProvider.class, this);
         this.managedGridNode.addService(IStorageProvider.class, this);
     }
@@ -269,22 +358,11 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     }
 
     // ------------------------------------------------------------------------
-    // Crafting / ICraftingProvider
+    // ICraftingProvider
     // ------------------------------------------------------------------------
-
-    /**
-     * Defines which sides accept incoming materials from AE2.
-     */
-    public boolean isPushDirection(Direction direction) {
-        return direction != Direction.UP; // accept from all sides except top
-    }
 
     @Override
     public List<appeng.api.crafting.IPatternDetails> getAvailablePatterns() {
-        if (!hasPatternProviderCapability()) {
-            return List.of();
-        }
-        // TODO: integrate with FA ritual system to return actual patterns
         return List.of();
     }
 
@@ -294,24 +372,13 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     }
 
     @Override
-    public boolean pushPattern(appeng.api.crafting.IPatternDetails pattern, KeyCounter[] inputKeys) {
-        if (!hasCraftingMachineCapability()) {
-            return false;
-        }
-        if (isBusy()) {
-            return false;
-        }
-        return craftingQueue.offer(new CraftingJob(pattern, inputKeys));
+    public boolean pushPattern(appeng.api.crafting.IPatternDetails pattern, appeng.api.stacks.KeyCounter[] inputKeys) {
+        return false;
     }
 
     @Override
     public boolean isBusy() {
-        return craftingQueue.size() >= Config.craftingQueueMax;
-    }
-
-    @Override
-    public Set<AEKey> getEmitableItems() {
-        return Set.of();
+        return false;
     }
 
     // ------------------------------------------------------------------------
@@ -365,50 +432,19 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     }
 
     // ------------------------------------------------------------------------
-    // Crafting tick
-    // ------------------------------------------------------------------------
-
-    private void tickCrafting() {
-        if (craftingQueue.isEmpty()) return;
-        if (!hasCraftingMachineCapability()) {
-            craftingQueue.clear();
-            return;
-        }
-
-        CraftingJob job = craftingQueue.peek();
-        if (job == null) return;
-
-        // TODO: process inputs and start the ritual
-        // For now, drain the queue on each tick (placeholder behavior)
-        craftingQueue.poll();
-
-        if (managedGridNode != null) {
-            ICraftingProvider.requestUpdate(managedGridNode);
-        }
-    }
-
-    // ------------------------------------------------------------------------
     // Level 2 — Auto-output ritual results to AE network
     // ------------------------------------------------------------------------
 
-    /**
-     * Detects when a ritual completes and pushes the result to the AE network.
-     * The parent's serverTick calls RitualManager.tick() which places the result
-     * in MAIN_SLOT (slot 4) via lambda$serverTick$4.
-     */
     private void handleRitualAutoOutput() {
-        if (!hasAutoOutputCapability()) return; // level 2+
+        if (!hasAutoOutputCapability()) return;
         boolean isActive = getRitualManager().isRitualActive();
         if (wasRitualActive && !isActive) {
             pushResultToAE();
+            handleRitualReturn();
         }
         wasRitualActive = isActive;
     }
 
-    /**
-     * Pushes the ritual result from MAIN_SLOT into the ME network.
-     * If the network is full or unavailable, the item stays in the slot.
-     */
     private void pushResultToAE() {
         if (this.managedGridNode == null) return;
         var node = this.managedGridNode.getNode();
@@ -417,14 +453,42 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
         ItemStack result = getStack(HephaestusForgeBlockEntity.MAIN_SLOT);
         if (result.isEmpty()) return;
 
-        var storage = node.getGrid().getService(IStorageService.class).getInventory();
         var what = AEItemKey.of(result);
         if (what == null) return;
 
-        long inserted = storage.insert(what, result.getCount(), Actionable.MODULATE, IActionSource.ofMachine(this));
-        if (inserted > 0) {
-            getItemStackHandler().extractItem(HephaestusForgeBlockEntity.MAIN_SLOT, (int) inserted, false);
-            LOGGER.debug("Auto-exported {}x {} to AE network", inserted, what.getDisplayName().getString());
+        int totalCount = result.getCount();
+        long totalExtracted = 0;
+        long remaining = totalCount;
+
+        // 1. Try container above the forge first
+        {
+            BlockPos above = worldPosition.above();
+            var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, above, Direction.DOWN);
+            if (handler != null) {
+                ItemStack remainingStack = result.copyWithCount((int) remaining);
+                for (int i = 0; i < handler.getSlots() && !remainingStack.isEmpty(); i++) {
+                    remainingStack = handler.insertItem(i, remainingStack, false);
+                }
+                long taken = remaining - remainingStack.getCount();
+                totalExtracted += taken;
+                remaining = remainingStack.getCount();
+            }
+        }
+
+        // 2. Send remaining to AE network
+        if (remaining > 0) {
+            var storage = node.getGrid().getService(IStorageService.class).getInventory();
+            long inserted = storage.insert(what, remaining, Actionable.MODULATE, IActionSource.ofMachine(this));
+            totalExtracted += inserted;
+            remaining -= inserted;
+        }
+
+        if (totalExtracted > 0) {
+            getItemStackHandler().extractItem(HephaestusForgeBlockEntity.MAIN_SLOT, (int) totalExtracted, false);
+            LOGGER.debug("Auto-exported {}x {} (above: {}, AE: {})",
+                    totalExtracted, what.getDisplayName().getString(),
+                    totalExtracted - (totalCount - (int) remaining),
+                    totalCount - (int) remaining);
         }
     }
 
@@ -432,52 +496,79 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     // Level 3 — Auto-trigger ritual when conditions are met
     // ------------------------------------------------------------------------
 
-    /**
-     * Automatically starts a valid ritual when the forge has the required
-     * materials and essences, without requiring a hammer hit.
-     */
     private void handleAutoTrigger() {
-        if (!hasAutoTriggerCapability()) return; // level 3+
+        if (!hasAutoTriggerCapability()) return;
         if (!Config.autoTriggerEnabled) return;
         if (getRitualManager().isRitualActive()) return;
 
         var validRitual = getRitualManager().getValidRitual();
         if (validRitual.isEmpty()) return;
 
-        // Need a ServerPlayer reference for FA's startRitual (used for UUID tracking)
         if (!(this.level instanceof ServerLevel serverLevel)) return;
         ServerPlayer player = getNearestPlayer(serverLevel);
         if (player == null) return;
 
-        boolean started = getRitualManager().startRitual(player, getEssenceManager().getStorage());
+        // Snapshot essences before for consumption reduction
+        var storage = getEssenceManager().getStorage();
+        EssencesDefinition before = snapshotEssences(storage);
+
+        boolean started = getRitualManager().startRitual(player, storage);
         if (started) {
+            applyConsumptionReduction(storage, before);
             LOGGER.debug("Auto-triggered ritual at {}", worldPosition);
         }
     }
 
     /**
-     * Finds the nearest player to the forge, or any online player as fallback.
+     * Refunds a portion of consumed essences when consumption reduction is active.
      */
+    private void applyConsumptionReduction(EssencesStorage storage, EssencesDefinition before) {
+        double reductionMultiplier = getConsumptionMultiplier();
+
+        EssencesDefinition after = snapshotEssences(storage);
+        for (var type : EssenceType.values()) {
+            int consumed = before.get(type) - after.get(type);
+            if (consumed <= 0) continue;
+            int idx = type.ordinal();
+            if (reductionMultiplier < 1.0) {
+                int reducedCost = Math.max(1, (int) Math.floor(consumed * reductionMultiplier));
+                int refund = consumed - reducedCost;
+                if (refund > 0) {
+                    storage.put(type, after.get(type) + refund);
+                }
+                lastConsumedEssences[idx] = reducedCost;
+            } else {
+                lastConsumedEssences[idx] = consumed;
+            }
+        }
+    }
+
+    /**
+     * Takes a snapshot of all four essence values.
+     */
+    private static EssencesDefinition snapshotEssences(com.stal111.forbidden_arcanus.common.block.entity.forge.essence.EssencesStorage storage) {
+        return new EssencesDefinition(
+                storage.getOrDefault(EssenceType.AUREAL, 0),
+                storage.getOrDefault(EssenceType.SOULS, 0),
+                storage.getOrDefault(EssenceType.BLOOD, 0),
+                storage.getOrDefault(EssenceType.EXPERIENCE, 0)
+        );
+    }
+
     @Nullable
     private ServerPlayer getNearestPlayer(ServerLevel serverLevel) {
         ServerPlayer nearest = (ServerPlayer) serverLevel.getNearestPlayer(
                 worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), 10.0, false);
         if (nearest != null) return nearest;
 
-        // Fallback: any online player on the server
         var players = serverLevel.getServer().getPlayerList().getPlayers();
         return players.isEmpty() ? null : players.iterator().next();
     }
 
     // ------------------------------------------------------------------------
-    // Pedestal scanning — bypasses FA's POI-based forge detection
+    // Pedestal scanning
     // ------------------------------------------------------------------------
 
-    /**
-     * Scans for nearby pedestals (blocks in the forbidden_arcanus:pedestals tag)
-     * and updates the forge data cache with their items. This replaces FA's
-     * POI-based system that doesn't include our forge block.
-     */
     private void scanPedestals() {
         if (this.level == null || this.level.isClientSide()) return;
         if (this.level.getGameTime() % Config.pedestalScanInterval != 0) return;
@@ -503,6 +594,205 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     }
 
     // ------------------------------------------------------------------------
+    // Tier upgrade — in-world ritual upgrade
+    // ------------------------------------------------------------------------
+
+    private record ForgeUpgrade(String mainItemId, EssencesDefinition essenceCost) {
+        Item getMainItem() {
+            return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(mainItemId()));
+        }
+    }
+
+    private static final Map<HephaestusForgeLevel, ForgeUpgrade> FORGE_UPGRADES = Map.of(
+            HephaestusForgeLevel.ONE, new ForgeUpgrade(
+                    "forbidden_arcanus:arcane_crystal_dust",
+                    new EssencesDefinition(500, 10, 6000, 0)),
+            HephaestusForgeLevel.TWO, new ForgeUpgrade(
+                    "forbidden_arcanus:dark_matter",
+                    new EssencesDefinition(1000, 50, 9000, 0)),
+            HephaestusForgeLevel.THREE, new ForgeUpgrade(
+                    "forbidden_arcanus:enchanted_soul",
+                    new EssencesDefinition(2000, 100, 12000, 0)),
+            HephaestusForgeLevel.FOUR, new ForgeUpgrade(
+                    "forbidden_arcanus:aquatic_dragon_scale",
+                    new EssencesDefinition(5000, 500, 20000, 0))
+    );
+
+    public boolean tryUpgrade() {
+        if (!Config.forgeEnabled) return false;
+        if (!hasAEPower()) return false;
+
+        HephaestusForgeLevel currentLevel = getForgeLevel();
+        if (currentLevel == HephaestusForgeLevel.FIVE) return false;
+
+        ForgeUpgrade upgrade = FORGE_UPGRADES.get(currentLevel);
+        if (upgrade == null) return false;
+
+        ItemStack mainSlot = getStack(HephaestusForgeBlockEntity.MAIN_SLOT);
+        if (!mainSlot.is(upgrade.getMainItem())) return false;
+
+        var storage = getEssenceManager().getStorage();
+        int aureal = storage.getOrDefault(EssenceType.AUREAL, 0);
+        int souls = storage.getOrDefault(EssenceType.SOULS, 0);
+        int blood = storage.getOrDefault(EssenceType.BLOOD, 0);
+        int exp = storage.getOrDefault(EssenceType.EXPERIENCE, 0);
+        EssencesDefinition currentEssences = new EssencesDefinition(aureal, souls, blood, exp);
+        if (!currentEssences.hasMoreThan(upgrade.essenceCost())) return false;
+
+        getItemStackHandler().extractItem(HephaestusForgeBlockEntity.MAIN_SLOT, 1, false);
+        storage.reduce(upgrade.essenceCost());
+
+        upgradeToNextTier();
+
+        LOGGER.debug("Forge at {} upgraded from {} to next tier", worldPosition, currentLevel);
+        return true;
+    }
+
+    private void upgradeToNextTier() {
+        HephaestusForgeLevel current = getForgeLevel();
+        HephaestusForgeLevel next = getNextLevel(current);
+        if (next == null) return;
+
+        AutomatedForgeBlock newBlock = getBlockForLevel(next);
+        if (newBlock == null) return;
+
+        CompoundTag savedData = saveWithoutMetadata(level.registryAccess());
+
+        BlockState oldState = getBlockState();
+        BlockState newState = newBlock.defaultBlockState()
+                .setValue(AutomatedForgeBlock.POWERED, oldState.getValue(AutomatedForgeBlock.POWERED))
+                .setValue(HephaestusForgeBlock.WATERLOGGED, oldState.getValue(HephaestusForgeBlock.WATERLOGGED))
+                .setValue(HephaestusForgeBlock.ACTIVATED, oldState.getValue(HephaestusForgeBlock.ACTIVATED));
+
+        level.setBlockAndUpdate(worldPosition, newState);
+
+        if (level.getBlockEntity(worldPosition) instanceof AutomatedForgeBlockEntity newBE) {
+            newBE.loadAdditional(savedData, level.registryAccess());
+            newBE.setChanged();
+        }
+
+        destroyGridNode();
+        if (level.getBlockEntity(worldPosition) instanceof AutomatedForgeBlockEntity newBE) {
+            newBE.ensureGridNode();
+        }
+    }
+
+    @Nullable
+    private static HephaestusForgeLevel getNextLevel(HephaestusForgeLevel current) {
+        return switch (current) {
+            case ONE -> HephaestusForgeLevel.TWO;
+            case TWO -> HephaestusForgeLevel.THREE;
+            case THREE -> HephaestusForgeLevel.FOUR;
+            case FOUR -> HephaestusForgeLevel.FIVE;
+            default -> null;
+        };
+    }
+
+    @Nullable
+    private static AutomatedForgeBlock getBlockForLevel(HephaestusForgeLevel level) {
+        return switch (level) {
+            case ONE -> ModRegistry.AUTOMATED_FORGE.get();
+            case TWO -> ModRegistry.AUTOMATED_FORGE_TIER_2.get();
+            case THREE -> ModRegistry.AUTOMATED_FORGE_TIER_3.get();
+            case FOUR -> ModRegistry.AUTOMATED_FORGE_TIER_4.get();
+            case FIVE -> ModRegistry.AUTOMATED_FORGE_TIER_5.get();
+            default -> null;
+        };
+    }
+
+    /**
+     * Returns the current ritual progress in ticks (counter value), or -1 if no ritual is active.
+     * Uses the same reflection fields as accelerateRitual().
+     */
+    public int getRitualProgressTicks() {
+        if (reflectionFailed) return -1;
+        if (!getRitualManager().isRitualActive()) return -1;
+        try {
+            Object activeData = ACTIVE_RITUAL_DATA_FIELD.get(getRitualManager());
+            if (activeData == null) return -1;
+            return COUNTER_FIELD.getInt(activeData);
+        } catch (Exception e) {
+            reflectionFailed = true;
+            return -1;
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    // Resource Cache (Tier 5 ritual return)
+    // ------------------------------------------------------------------------
+
+    /**
+     * Whether this forge level has ritual return capability (level 5).
+     */
+    public boolean hasRegenerationCapability() {
+        return getForgeLevel() == HephaestusForgeLevel.FIVE && Config.regenerationEnabled;
+    }
+
+    /**
+     * Called when a ritual finishes. Returns a portion of the actual consumed essences
+     * (after any Tier 4 reduction) to the resource cache.
+     */
+    private void handleRitualReturn() {
+        if (!hasRegenerationCapability()) return;
+
+        boolean anyConsumed = false;
+        for (int i = 0; i < 4; i++) {
+            if (lastConsumedEssences[i] > 0) {
+                anyConsumed = true;
+                break;
+            }
+        }
+        if (!anyConsumed) return;
+
+        resourceCache.addRitualReturn(lastConsumedEssences);
+        Arrays.fill(lastConsumedEssences, 0);
+        setChanged();
+
+        LOGGER.debug("Ritual return processed at {}", worldPosition);
+    }
+
+    /**
+     * Auto-exports cached resources to the forge's essence storage, capped at the
+     * forge level's maximum per essence type.
+     */
+    private void handleAutoExportCache() {
+        if (!hasRegenerationCapability()) return;
+        if (getRitualManager().isRitualActive()) return;
+
+        var storage = getEssenceManager().getStorage();
+        EssencesDefinition maxEssences = getForgeLevel().getMaxEssences();
+        boolean anyExported = false;
+
+        for (EssenceType type : EssenceType.values()) {
+            int cached = resourceCache.get(type);
+            if (cached <= 0) continue;
+            int current = storage.getOrDefault(type, 0);
+            int max = maxEssences.get(type);
+            int canAdd = Math.min(cached, Math.max(0, max - current));
+            if (canAdd <= 0) continue;
+            resourceCache.take(type, canAdd);
+            storage.put(type, current + canAdd);
+            anyExported = true;
+        }
+
+        if (anyExported) {
+            setChanged();
+        }
+    }
+
+    /**
+     * Updates the SimpleContainerData sent to the client for the cache GUI panel.
+     */
+    private void updateCacheData() {
+        cacheData.set(0, resourceCache.get(EssenceType.AUREAL));
+        cacheData.set(1, resourceCache.get(EssenceType.SOULS));
+        cacheData.set(2, resourceCache.get(EssenceType.BLOOD));
+        cacheData.set(3, resourceCache.get(EssenceType.EXPERIENCE));
+        cacheData.set(4, resourceCache.getMaxPerResource());
+        cacheData.set(5, (int) Math.min(resourceCache.getRitualReturnTotal(), Integer.MAX_VALUE));
+    }
+
+    // ------------------------------------------------------------------------
     // Serialization
     // ------------------------------------------------------------------------
 
@@ -515,9 +805,10 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
             this.managedGridNode.loadFromNBT(tag);
         }
 
-        // Load crafting queue
-        craftingQueue.clear();
-        // TODO: deserialize queue from NBT
+        if (tag.contains("resource_cache", CompoundTag.TAG_COMPOUND)) {
+            resourceCache.deserialize(tag.getCompound("resource_cache"), lookup);
+        }
+        resourceCache.syncConfig();
     }
 
     @Override
@@ -528,7 +819,7 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
             this.managedGridNode.saveToNBT(tag);
         }
 
-        // TODO: serialize crafting queue
+        tag.put("resource_cache", resourceCache.serialize(lookup));
     }
 
     // ------------------------------------------------------------------------

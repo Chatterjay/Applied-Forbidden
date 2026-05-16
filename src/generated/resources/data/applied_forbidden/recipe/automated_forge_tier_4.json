@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ADA",
+    "DFD",
+    "DCD"
+  ],
+  "key": {
+    "A": { "item": "forbidden_arcanus:aquatic_dragon_scale" },
+    "D": { "item": "forbidden_arcanus:dark_matter" },
+    "F": { "item": "applied_forbidden:automated_forge_tier_3" },
+    "C": { "item": "ae2:pattern_provider" }
+  },
+  "result": {
+    "count": 1,
+    "id": "applied_forbidden:automated_forge_tier_4"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "credit": "Derived from forbidden_arcanus:block/template_pedestal — elements duplicated with tintindex for BlockColors support, powered variant",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#side",
+    "side": "forbidden_arcanus:block/pedestal/magnetized_darkstone_pedestal",
+    "top": "forbidden_arcanus:block/pedestal/magnetized_darkstone_pedestal_top",
+    "bottom": "forbidden_arcanus:block/pedestal/pedestal_bottom"
+  },
+  "elements": [
+    {
+      "name": "top",
+      "from": [2, 11, 2],
+      "to": [14, 14, 14],
+      "rotation": {"angle": 0, "axis": "y", "origin": [7, 15, 7]},
+      "faces": {
+        "north": {"uv": [2, 2, 14, 5], "texture": "#side", "tintindex": 0},
+        "east":  {"uv": [2, 2, 14, 5], "texture": "#side", "tintindex": 0},
+        "south": {"uv": [2, 2, 14, 5], "texture": "#side", "tintindex": 0},
+        "west":  {"uv": [2, 2, 14, 5], "texture": "#side", "tintindex": 0},
+        "up":    {"uv": [2, 2, 14, 14], "texture": "#top", "tintindex": 0},
+        "down":  {"uv": [2, 2, 14, 14], "texture": "#bottom", "tintindex": 0}
+      }
+    },
+    {
+      "name": "side",
+      "from": [4, 6, 4],
+      "to": [12, 11, 12],
+      "rotation": {"angle": 0, "axis": "y", "origin": [9, 10, 9]},
+      "faces": {
+        "north": {"uv": [4, 5, 12, 10], "texture": "#side", "tintindex": 0},
+        "east":  {"uv": [4, 5, 12, 10], "texture": "#side", "tintindex": 0},
+        "south": {"uv": [4, 5, 12, 10], "texture": "#side", "tintindex": 0},
+        "west":  {"uv": [4, 5, 12, 10], "texture": "#side", "tintindex": 0}
+      }
+    },
+    {
+      "name": "sidedown",
+      "from": [3, 4, 3],
+      "to": [13, 6, 13],
+      "rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+      "faces": {
+        "north": {"uv": [3, 10, 13, 12], "texture": "#side", "tintindex": 0},
+        "east":  {"uv": [3, 10, 13, 12], "texture": "#side", "tintindex": 0},
+        "south": {"uv": [3, 10, 13, 12], "texture": "#side", "tintindex": 0},
+        "west":  {"uv": [3, 10, 13, 12], "texture": "#side", "tintindex": 0},
+        "up":    {"uv": [3, 3, 13, 13], "texture": "#top", "tintindex": 0}
+      }
+    },
+    {
+      "name": "down",
+      "from": [1, 0, 1],
+      "to": [15, 4, 15],
+      "rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+      "faces": {
+        "north": {"uv": [1, 12, 15, 16], "texture": "#side", "tintindex": 0},
+        "east":  {"uv": [1, 12, 15, 16], "texture": "#side", "tintindex": 0},
+        "south": {"uv": [1, 12, 15, 16], "texture": "#side", "tintindex": 0},
+        "west":  {"uv": [1, 12, 15, 16], "texture": "#side", "tintindex": 0},
+        "up":    {"uv": [1, 1, 15, 15], "texture": "#bottom", "tintindex": 0},
+        "down":  {"uv": [1, 1, 15, 15], "texture": "#bottom", "cullface": "down", "tintindex": 0}
+      }
+    }
+  ]
+}

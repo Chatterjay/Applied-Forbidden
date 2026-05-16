@@ -48,7 +48,6 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_interface", has(meInterface))
                 .save(output);
 
-        // Shapeless variant — simpler but more expensive
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModRegistry.AUTOMATED_PEDESTAL_ITEM.get())
                 .requires(darkstonePedestal)
                 .requires(meInterface)
@@ -58,7 +57,7 @@ public class ModRecipeProvider extends RecipeProvider {
                         Applied_forbidden.MODID, "automated_pedestal_shapeless"));
 
         // --------------------------------------------------------------------
-        // Automated Forge (upgrade recipe)
+        // Automated Forge (base — FA tier 1 → Automated tier 1)
         // --------------------------------------------------------------------
         var hephaestusForgeT1 = item("forbidden_arcanus:hephaestus_forge_tier_1");
         var meController = item("ae2:controller");
@@ -74,7 +73,6 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_automated_pedestal", has(ModRegistry.AUTOMATED_PEDESTAL_ITEM.get()))
                 .save(output);
 
-        // Shapeless variant
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModRegistry.AUTOMATED_FORGE_ITEM.get())
                 .requires(hephaestusForgeT1)
                 .requires(ModRegistry.AUTOMATED_PEDESTAL_ITEM.get())
@@ -82,6 +80,70 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_forge", has(hephaestusForgeT1))
                 .save(output, ResourceLocation.fromNamespaceAndPath(
                         Applied_forbidden.MODID, "automated_forge_shapeless"));
+
+        // NOTE: Tier upgrades (T1→T2→T3→T4→T5) are not crafting-table recipes.
+        // They are performed in-world via a ritual at the automated forge.
+        // See AutomatedForgeBlockEntity.handleUpgradeRitual().
+
+        // --------------------------------------------------------------------
+        // Crafting table recipes for forge tiers 2-5
+        // Each requires the previous tier forge + FA items + AE2 components
+        // --------------------------------------------------------------------
+        var darkMatter = item("forbidden_arcanus:dark_matter");
+        var enchantedSoul = item("forbidden_arcanus:enchanted_soul");
+        var aquaticDragonScale = item("forbidden_arcanus:aquatic_dragon_scale");
+
+        var meImportBus = item("ae2:import_bus");
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModRegistry.AUTOMATED_FORGE_TIER_2.get())
+                .pattern("DDD")
+                .pattern("DFD")
+                .pattern("DID")
+                .define('D', darkMatter)
+                .define('F', ModRegistry.AUTOMATED_FORGE.get())
+                .define('I', meImportBus)
+                .unlockedBy("has_forge_t1", has(ModRegistry.AUTOMATED_FORGE.get()))
+                .unlockedBy("has_dark_matter", has(darkMatter))
+                .save(output);
+
+        var meAssembler = item("ae2:molecular_assembler");
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModRegistry.AUTOMATED_FORGE_TIER_3.get())
+                .pattern("ESE")
+                .pattern("SFS")
+                .pattern("SMS")
+                .define('E', enchantedSoul)
+                .define('S', darkstonePedestal)
+                .define('F', ModRegistry.AUTOMATED_FORGE_TIER_2.get())
+                .define('M', meAssembler)
+                .unlockedBy("has_forge_t2", has(ModRegistry.AUTOMATED_FORGE_TIER_2.get()))
+                .unlockedBy("has_enchanted_soul", has(enchantedSoul))
+                .save(output);
+
+        var mePatternProvider = item("ae2:pattern_provider");
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModRegistry.AUTOMATED_FORGE_TIER_4.get())
+                .pattern("ADA")
+                .pattern("DFD")
+                .pattern("DCD")
+                .define('A', aquaticDragonScale)
+                .define('D', darkMatter)
+                .define('F', ModRegistry.AUTOMATED_FORGE_TIER_3.get())
+                .define('C', mePatternProvider)
+                .unlockedBy("has_forge_t3", has(ModRegistry.AUTOMATED_FORGE_TIER_3.get()))
+                .unlockedBy("has_dragon_scale", has(aquaticDragonScale))
+                .save(output);
+
+        var arcaneCrystal = item("forbidden_arcanus:arcane_crystal");
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModRegistry.AUTOMATED_FORGE_TIER_5.get())
+                .pattern("SAS")
+                .pattern("EFE")
+                .pattern("SCS")
+                .define('S', enchantedSoul)
+                .define('A', arcaneCrystal)
+                .define('E', darkstonePedestal)
+                .define('F', ModRegistry.AUTOMATED_FORGE_TIER_4.get())
+                .define('C', meController)
+                .unlockedBy("has_forge_t4", has(ModRegistry.AUTOMATED_FORGE_TIER_4.get()))
+                .unlockedBy("has_arcane_crystal", has(arcaneCrystal))
+                .save(output);
 
         // --------------------------------------------------------------------
         // Forge Controller (attachment recipe)
@@ -106,11 +168,5 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_interface", has(meInterface))
                 .save(output, ResourceLocation.fromNamespaceAndPath(
                         Applied_forbidden.MODID, "forge_controller_shapeless"));
-
-        // --------------------------------------------------------------------
-        // TODO: Hephaestus Forge ritual recipes
-        // Integrate with FA's ritual system to allow crafting these items
-        // inside the Automated Forge as an alternative to the workbench recipes.
-        // --------------------------------------------------------------------
     }
 }

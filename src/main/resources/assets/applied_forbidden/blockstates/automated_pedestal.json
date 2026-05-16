@@ -1,10 +1,10 @@
 {
   "variants": {
     "powered=false": {
-      "model": "applied_forbidden:block/automated_pedestal"
+      "model": "applied_forbidden:block/automated_pedestal_tinted"
     },
     "powered=true": {
-      "model": "applied_forbidden:block/automated_pedestal"
+      "model": "applied_forbidden:block/automated_pedestal_powered_tinted"
     }
   }
 }

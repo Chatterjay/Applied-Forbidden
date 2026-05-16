@@ -39,7 +39,9 @@ import java.util.Set;
 public class AutomatedPedestalBlockEntity extends PedestalBlockEntity implements IInWorldGridNodeHost, IAEPowerStorage, IStorageProvider {
 
     private static final double MAX_POWER = 10000.0;
-    private static final Set<Direction> ALL_SIDES = Set.of(Direction.values());
+    private static final Set<Direction> EXPOSED_SIDES = Set.of(
+            Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST
+    );
 
     // AE2 grid
     @Nullable
@@ -89,7 +91,7 @@ public class AutomatedPedestalBlockEntity extends PedestalBlockEntity implements
             }
         })
                 .setFlags(GridFlags.REQUIRE_CHANNEL)
-                .setExposedOnSides(ALL_SIDES)
+                .setExposedOnSides(EXPOSED_SIDES)
                 .setInWorldNode(true)
                 .setIdlePowerUsage(Config.channelUsage)
                 .setTagName("pedestal");

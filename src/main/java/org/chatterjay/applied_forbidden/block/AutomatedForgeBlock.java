@@ -6,7 +6,9 @@ import org.chatterjay.applied_forbidden.block.entity.AutomatedForgeBlockEntity;
 import com.mojang.logging.LogUtils;
 import com.stal111.forbidden_arcanus.common.block.HephaestusForgeBlock;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeLevel;
+import com.stal111.forbidden_arcanus.core.init.ModDataComponents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -83,12 +85,14 @@ public class AutomatedForgeBlock extends HephaestusForgeBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         LOGGER.debug("useWithoutItem called at {} (client={})", pos, level.isClientSide());
         updateState(state, level, pos);
-        // Re-read state since updateState may have changed ACTIVATED
         BlockState currentState = level.getBlockState(pos);
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof AutomatedForgeBlockEntity be) {
             if (currentState.getValue(ACTIVATED)) {
                 LOGGER.debug("Opening menu for AutomatedForgeBlockEntity at {}", pos);
                 player.openMenu(be);
+            } else if (!be.hasAEPower()) {
+                player.displayClientMessage(
+                        Component.translatable("block.applied_forbidden.automated_forge.no_network"), true);
             }
         }
         return InteractionResult.SUCCESS;
@@ -96,7 +100,14 @@ public class AutomatedForgeBlock extends HephaestusForgeBlock {
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
-        LOGGER.debug("useItemOn at {} with item {} (client={})", pos, stack.getItem(), level.isClientSide());
+        // When right-clicked with a ritual starter item, check forge upgrade first
+        if (!level.isClientSide()
+                && level.getBlockEntity(pos) instanceof AutomatedForgeBlockEntity be
+                && stack.get(ModDataComponents.RITUAL_STARTER) != null) {
+            if (be.tryUpgrade()) {
+                return ItemInteractionResult.SUCCESS;
+            }
+        }
         // Let FA's logic handle ritual starter detection — it calls updateState()
         // first, so our override will set ACTIVATED based on AE2 power.
         return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
