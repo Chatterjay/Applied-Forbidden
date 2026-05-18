@@ -24,12 +24,14 @@ import appeng.api.storage.IStorageProvider;
 import appeng.api.storage.MEStorage;
 import appeng.api.util.AECableType;
 import com.stal111.forbidden_arcanus.common.block.HephaestusForgeBlock;
+import com.stal111.forbidden_arcanus.common.block.ArcaneCrystalObeliskBlock;
 import com.stal111.forbidden_arcanus.common.block.entity.PedestalBlockEntity;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeBlockEntity;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.HephaestusForgeLevel;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.ritual.ActiveRitualData;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.ritual.Ritual;
 import com.stal111.forbidden_arcanus.common.block.entity.forge.ritual.RitualManager;
+import com.stal111.forbidden_arcanus.common.block.properties.ObeliskPart;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -73,6 +75,7 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
 
     private static final org.slf4j.Logger LOGGER = LogUtils.getLogger();
     private static final int PEDESTAL_SCAN_RADIUS = 4;
+    private static final int OBELISK_SCAN_RADIUS = 4;
     private static final Set<Direction> ALL_SIDES = Set.of(Direction.values());
     private static final TagKey<Block> PEDESTALS_TAG = TagKey.create(
             Registries.BLOCK,
@@ -199,6 +202,7 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
             be.handleAutoExportCache();
         }
         be.scanPedestals();
+        be.scanObelisks();
     }
 
     // ------------------------------------------------------------------------
@@ -649,6 +653,35 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     }
 
     // ------------------------------------------------------------------------
+    // Obelisk scanning — acquire aureal essence from nearby obelisks
+    // ------------------------------------------------------------------------
+
+    private void scanObelisks() {
+        if (this.level == null || this.level.isClientSide()) return;
+        if (this.level.getGameTime() % 100 != 0) return;
+        if (!Config.pedestalEnabled) return;
+
+        var storage = getEssenceManager().getStorage();
+        var maxEssences = getForgeLevel().getMaxEssences();
+        if (storage.getOrDefault(EssenceType.AUREAL, 0) >= maxEssences.get(EssenceType.AUREAL)) return;
+
+        BlockPos.betweenClosed(
+                worldPosition.getX() - OBELISK_SCAN_RADIUS,
+                worldPosition.getY() - OBELISK_SCAN_RADIUS,
+                worldPosition.getZ() - OBELISK_SCAN_RADIUS,
+                worldPosition.getX() + OBELISK_SCAN_RADIUS,
+                worldPosition.getY() + OBELISK_SCAN_RADIUS,
+                worldPosition.getZ() + OBELISK_SCAN_RADIUS
+        ).forEach(pos -> {
+            BlockState obeliskState = this.level.getBlockState(pos);
+            if (obeliskState.getBlock() instanceof ArcaneCrystalObeliskBlock
+                    && obeliskState.getValue(ArcaneCrystalObeliskBlock.PART) == ObeliskPart.LOWER) {
+                getEssenceManager().increaseEssence(EssenceType.AUREAL, 1);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------------
     // Tier upgrade — in-world ritual upgrade
     // ------------------------------------------------------------------------
 
@@ -661,16 +694,16 @@ public class AutomatedForgeBlockEntity extends HephaestusForgeBlockEntity
     private static final Map<HephaestusForgeLevel, ForgeUpgrade> FORGE_UPGRADES = Map.of(
             HephaestusForgeLevel.ONE, new ForgeUpgrade(
                     "forbidden_arcanus:arcane_crystal_dust",
-                    new EssencesDefinition(500, 10, 6000, 0)),
+                    new EssencesDefinition(2000, 50, 8000, 500)),
             HephaestusForgeLevel.TWO, new ForgeUpgrade(
                     "forbidden_arcanus:dark_matter",
-                    new EssencesDefinition(1000, 50, 9000, 0)),
+                    new EssencesDefinition(5000, 200, 12000, 2000)),
             HephaestusForgeLevel.THREE, new ForgeUpgrade(
                     "forbidden_arcanus:enchanted_soul",
-                    new EssencesDefinition(2000, 100, 12000, 0)),
+                    new EssencesDefinition(10000, 500, 18000, 5000)),
             HephaestusForgeLevel.FOUR, new ForgeUpgrade(
                     "forbidden_arcanus:aquatic_dragon_scale",
-                    new EssencesDefinition(5000, 500, 20000, 0))
+                    new EssencesDefinition(25000, 1500, 30000, 10000))
     );
 
     public boolean tryUpgrade() {
