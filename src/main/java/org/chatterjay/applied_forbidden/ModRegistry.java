@@ -157,6 +157,15 @@ public class ModRegistry {
     );
 
     // ------------------------------------------------------------------------
+    // Ritual Placer Stick (triggers structure auto-building)
+    // ------------------------------------------------------------------------
+
+    public static final Supplier<Item> RITUAL_PLACER = ITEMS.register(
+            "ritual_placer",
+            () -> new Item(new Item.Properties().stacksTo(1))
+    );
+
+    // ------------------------------------------------------------------------
     // Creative tab
     // ------------------------------------------------------------------------
 
@@ -191,6 +200,8 @@ public class ModRegistry {
                         output.accept(AUTOMATED_FORGE_ITEM_TIER_4.get());
                         output.accept(AUTOMATED_FORGE_ITEM_TIER_5.get());
                         output.accept(FORGE_CONTROLLER_ITEM.get());
+                        // Normal items
+                        output.accept(RITUAL_PLACER.get());
                         // Dev-only items (only visible in creative mode with cheats)
                         if (params.hasPermissions()) {
                             output.accept(DEBUG_FILL_ITEM.get());

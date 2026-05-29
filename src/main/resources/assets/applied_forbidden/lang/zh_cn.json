@@ -26,6 +26,7 @@
   "item.applied_forbidden.forge_info.progress": "§b进度: §7%d§8 / §a%d §8秒",
   "item.applied_forbidden.forge_info.idle": "§b进度: §7空闲中",
   "item.applied_forbidden.forge_info.no_consumption": "§b资源减免: §7无 (需要4级以上)",
+  "item.applied_forbidden.ritual_placer": "蓝图构筑棍",
   "applied_forbidden.jade.power": "AE 能量: %s / %s AE",
   "applied_forbidden.jade.connected": "网络连接: %s",
   "applied_forbidden.jade.item": "物品: %s",

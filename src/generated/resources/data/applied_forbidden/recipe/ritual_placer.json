@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "Q",
+    "S",
+    "P"
+  ],
+  "key": {
+    "Q": { "item": "ae2:certus_quartz_crystal" },
+    "S": { "item": "minecraft:stick" },
+    "P": { "item": "minecraft:paper" }
+  },
+  "result": {
+    "count": 1,
+    "id": "applied_forbidden:ritual_placer"
+  }
+}

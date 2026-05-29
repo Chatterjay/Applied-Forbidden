@@ -168,5 +168,21 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_interface", has(meInterface))
                 .save(output, ResourceLocation.fromNamespaceAndPath(
                         Applied_forbidden.MODID, "forge_controller_shapeless"));
+
+        // --------------------------------------------------------------------
+        // Ritual Placer (Blueprint Construction Stick)
+        // --------------------------------------------------------------------
+        var certusQuartz = item("ae2:certus_quartz_crystal");
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModRegistry.RITUAL_PLACER.get())
+                .pattern("Q")
+                .pattern("S")
+                .pattern("P")
+                .define('Q', certusQuartz)
+                .define('S', Items.STICK)
+                .define('P', Items.PAPER)
+                .unlockedBy("has_quartz", has(certusQuartz))
+                .unlockedBy("has_paper", has(Items.PAPER))
+                .save(output);
     }
 }

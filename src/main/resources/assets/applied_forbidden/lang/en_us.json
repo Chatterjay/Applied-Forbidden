@@ -26,6 +26,7 @@
   "item.applied_forbidden.forge_info.progress": "§bProgress: §7%d§8 / §a%d §8seconds",
   "item.applied_forbidden.forge_info.idle": "§bProgress: §7Idle",
   "item.applied_forbidden.forge_info.no_consumption": "§bEssence Reduction: §7None (Tier 4+ required)",
+  "item.applied_forbidden.ritual_placer": "Blueprint Construction Stick",
   "applied_forbidden.jade.power": "AE Power: %s / %s AE",
   "applied_forbidden.jade.connected": "Grid Connected: %s",
   "applied_forbidden.jade.item": "Item: %s",
